@@ -1,11 +1,13 @@
 // Fill in the six values from Firebase console > Project settings > Your apps > Web app.
 // Use a NEW Firebase project just for Veil. These values are not secrets; the database rules protect the data.
 window.VEIL_FIREBASE = {
-  apiKey: 'AIzaSyBzMgM-t_j4kDOR7F4bBj_ZogQemqh_l4g',
-  authDomain: 'veil-chat-80b2a.firebaseapp.com',
-  projectId: 'veil-chat-80b2a',
-  storageBucket: 'veil-chat-80b2a.firebasestorage.app',
-  messagingSenderId: '314002632056',
-  appId: '1:314002632056:web:e62aaa265da5049716ac8d',
-turnUrl: 'https://veil-turn.YOURNAME.workers.dev'
+  apiKey: 'AIzaSyBml3EgkTdiYDPZA5wYzX7CC54UFMsiLsQ',
+  authDomain: 'veil-chat-745ce.firebaseapp.com',
+  projectId: 'veil-chat-745ce',
+  storageBucket: 'veil-chat-745ce.firebasestorage.app',
+  messagingSenderId: '1041713758550',
+  appId: '1:1041713758550:web 5667135bb7569ffcd616f7',
+  // Added later, in steps 6 and 7 of GO-LIVE.txt (leave empty until then). Calls work without turnUrl on many networks.
+  turnUrl: '',
+  pushUrl: ''
 };

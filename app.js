@@ -154,6 +154,39 @@
         h('button', { class: 'ghost', text: create ? 'I already have an account' : 'Create an account', onclick: function () { S.createMode = !create; S.msg = ''; render(); } })));
   }
 
+  // ---- Phone alerts (optional). The alert only says "New message" or "Incoming call"; it never carries the message. ----
+  function pushBase() { return cfg.pushUrl ? String(cfg.pushUrl).replace(/\/+$/, '') : ''; }
+  function alertsSupported() { return !!(pushBase() && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window); }
+  function alertsFlag(v) { try { if (v === undefined) return localStorage.getItem('veil_alerts') === '1'; localStorage.setItem('veil_alerts', v ? '1' : '0'); } catch (e) { return false; } }
+  async function pcall(path, body) {
+    var tok = await auth.currentUser.getIdToken(), r = await fetch(pushBase() + path, { method: 'POST', headers: { 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    var j = await r.json().catch(function () { return {}; }); if (!r.ok) throw new Error(j.detail || 'Alerts are not available right now.'); return j;
+  }
+  function keyBytes(b64) { b64 = b64.replace(/-/g, '+').replace(/_/g, '/'); while (b64.length % 4) b64 += '='; var raw = atob(b64), o = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) o[i] = raw.charCodeAt(i); return o; }
+  async function alertsOn() {
+    if (Notification.permission === 'denied') throw new Error('Alerts are blocked for this site. Allow notifications in your browser settings, then try again.');
+    var perm = await Notification.requestPermission(); if (perm !== 'granted') throw new Error('Alerts were not allowed.');
+    var reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+    var v = await (await fetch(pushBase() + '/vapid')).json(); if (!v.key) throw new Error('The alerts service is not set up yet.');
+    var sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(v.key) });
+    await pcall('/join', { sub: sub.toJSON() }); alertsFlag(true); return sub;
+  }
+  async function alertsOff() {
+    var reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription();
+    if (sub) { try { await pcall('/off', { endpoint: sub.endpoint }); } catch (e) { /* still turn off here */ } await sub.unsubscribe(); }
+    alertsFlag(false);
+  }
+  function notify(chatId, kind) { if (!pushBase()) return; pcall('/notify', { chatId: chatId, kind: kind }).catch(function () { /* alerts are best-effort */ }); }
+  function alertsRow() {
+    if (!alertsSupported()) return null;
+    var on = alertsFlag(), msg = h('p', { class: 'mute', role: 'status', text: on ? 'Phone alerts are on for this phone. They only say "New message" or "Incoming call".' : 'Get an alert on this phone for new messages and calls. The alert never shows what the message says. On iPhone, add Veil to your Home Screen first.' });
+    var tg = h('button', { class: 'ghost', text: on ? 'Turn off phone alerts' : 'Turn on phone alerts' });
+    tg.addEventListener('click', async function () { tg.disabled = true; try { if (on) await alertsOff(); else await alertsOn(); S.msg = ''; render(); } catch (e) { msg.textContent = nice(e); tg.disabled = false; } });
+    var kids = [msg, tg];
+    if (on) { var ts = h('button', { class: 'ghost', text: 'Send a test alert' }); ts.addEventListener('click', async function () { ts.disabled = true; try { var reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription(); if (!sub) throw new Error('Turn alerts on first.'); await pcall('/test', { sub: sub.toJSON() }); msg.textContent = 'Test sent. It should arrive in a moment.'; } catch (e) { msg.textContent = nice(e); } ts.disabled = false; }); kids.push(ts); }
+    return h.apply(null, ['div', { class: 'card' }].concat(kids));
+  }
+
   function viewList() {
     var el = h('div', {}, h('div', { class: 'top' }, h('div', { class: 'grow', text: 'Veil · ' + S.name + (unreadCount() ? ' (' + unreadCount() + ' new)' : '') }),
       h('a', { class: 'small ghost btnlink', href: 'https://vyqil.com', target: '_blank', rel: 'noopener noreferrer', text: 'Help' }), S.admin ? h('button', { class: 'small ghost', text: 'Invite', onclick: function () { S.view = 'invite'; S.invite = null; S.msg = ''; render(); } }) : null, h('button', { class: 'small', text: 'New chat', onclick: function () { S.view = 'newchat'; S.msg = ''; render(); } }), h('button', { class: 'small ghost', text: 'Sign out', onclick: signOut })));
@@ -161,6 +194,7 @@
     if (S.msg) box.appendChild(h('p', { class: 'err', text: S.msg }));
     if (!S.chats.length) box.appendChild(h('p', { class: 'mute', text: 'No chats yet. Tap New chat and type the exact name of the person (or people) you want to talk to.' }));
     S.chats.forEach(function (c) { var un = unread(c); box.appendChild(h('button', { class: 'chatrow' + (un ? ' unread' : ''), onclick: function () { openChat(c); } }, un ? h('span', { class: 'dot', 'aria-hidden': 'true' }) : null, chatName(c), h('small', { text: c.members.length + ' people' + (un ? ' · new messages' : '') }))); });
+    var ar = alertsRow(); if (ar) box.appendChild(ar);
     box.appendChild(h('p', { class: 'mute', text: 'Your safety code: ' }), h('p', { class: 'code', id: 'mycode', text: '…' }));
     C.fingerprint(S.pub).then(function (f) { var n = document.getElementById('mycode'); if (n) n.textContent = f; });
     el.appendChild(box); return el;
@@ -315,6 +349,7 @@
       if (box.ct.length > 940000) { S.msg = 'That is too large to send.'; render(); return; }
       await db.collection('chats').doc(c.id).collection('messages').add({ from: S.uid, iv: box.iv, ct: box.ct, createdAt: SV() });
       db.collection('chats').doc(c.id).update({ lastAt: SV(), lastBy: S.uid }).catch(function () { /* ordering only */ });
+      notify(c.id, 'message');
     } catch (e) { S.msg = nice(e); render(); }
   }
   function shrink(file) {
@@ -408,7 +443,7 @@
         else if (st === 'ended') endUI(info.reason === 'hung-up' ? null : info.reason, name);
       } });
     S.call.ctrl = ctrl; w = wireCall(ctrl, name, ui); w.controls();
-    try { await ctrl.start(stream); } catch (e) { stream.getTracks().forEach(function (t) { t.stop(); }); endUI('error', name); }
+    try { await ctrl.start(stream); notify(c.id, 'call'); } catch (e) { stream.getTracks().forEach(function (t) { t.stop(); }); endUI('error', name); }
   }
   function watchCalls() {
     S.chats.forEach(function (c) {
