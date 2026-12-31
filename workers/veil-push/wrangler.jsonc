@@ -10,7 +10,8 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["VeilHub"] }],
   "vars": {
     // Project ID of the Firebase project made for the new Veil (Firebase > Project settings). The same one veil-turn uses.
-    "FIREBASE_PROJECT_ID": "PASTE_YOUR_VEIL_PROJECT_ID",
+    "FIREBASE_PROJECT_ID": "
+veil-chat-745ce",
     // The address where Veil lives, for example https://veil.vyqil.com (several are separated by commas).
     "ALLOWED_ORIGIN": "https://veil.vyqil.com"
   }
