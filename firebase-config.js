@@ -9,7 +9,7 @@ window.VEIL_FIREBASE = {
   appId: "1:1041713758550:web:5667135bb7569ffcd616f7",
   // Added later, in steps 6 and 7 of GO-LIVE.txt (leave empty until then). Calls work without turnUrl on many networks.
   turnUrl: '',
-  pushUrl: ''
+  pushUrl: 'https://veil-push.dusterman225.workers.dev'
 };
 
 const firebaseConfig = {
