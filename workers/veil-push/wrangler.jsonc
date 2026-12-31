@@ -1,0 +1,17 @@
+{
+  // Veil phone alerts. Backend only. Sends a short alert ("New message" or "Incoming call") to a person's phones.
+  // It never sees or stores message text, names, photos or call video. It only learns who is in a chat, from the database, to know whom to alert.
+  // No secrets are needed. The alert keys are made and kept inside this Worker's own storage.
+  "name": "veil-push",
+  "main": "worker.js",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": true,
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "VeilHub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["VeilHub"] }],
+  "vars": {
+    // Project ID of the Firebase project made for the new Veil (Firebase > Project settings). The same one veil-turn uses.
+    "FIREBASE_PROJECT_ID": "PASTE_YOUR_VEIL_PROJECT_ID",
+    // The address where Veil lives, for example https://veil.vyqil.com (several are separated by commas).
+    "ALLOWED_ORIGIN": "https://veil.vyqil.com"
+  }
+}
